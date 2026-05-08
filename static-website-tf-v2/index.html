@@ -1,0 +1,1034 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AWS S3 Static Website</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --bg: #0a0c10;
+        --surface: #111318;
+        --border: #1e2229;
+        --aws-orange: #ff9900;
+        --aws-dim: #cc7a00;
+        --text: #e8eaf0;
+        --muted: #5a6070;
+        --accent: #4af0c4;
+        --red: #ff4d4d;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Space Mono", monospace;
+        font-size: 13px;
+        line-height: 1.6;
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(255, 153, 0, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 153, 0, 0.03) 1px, transparent 1px);
+        background-size: 40px 40px;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+        opacity: 0.4;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .wrapper {
+        position: relative;
+        z-index: 1;
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      nav {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 100;
+        border-bottom: 1px solid var(--border);
+        background: rgba(10, 12, 16, 0.85);
+        backdrop-filter: blur(12px);
+      }
+
+      nav .wrapper {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 52px;
+      }
+
+      .nav-logo {
+        font-family: "Syne", sans-serif;
+        font-weight: 800;
+        font-size: 15px;
+        color: var(--aws-orange);
+        letter-spacing: 0.05em;
+        text-decoration: none;
+      }
+
+      .nav-tag {
+        font-size: 11px;
+        color: var(--muted);
+        border: 1px solid var(--border);
+        padding: 3px 10px;
+        border-radius: 2px;
+      }
+
+      .hero {
+        padding: 140px 0 80px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .hero-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        color: var(--accent);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        margin-bottom: 28px;
+        opacity: 0;
+        animation: fadeUp 0.6s ease 0.1s forwards;
+      }
+
+      .hero-eyebrow::before {
+        content: "";
+        display: block;
+        width: 20px;
+        height: 1px;
+        background: var(--accent);
+      }
+
+      .hero h1 {
+        font-family: "Syne", sans-serif;
+        font-size: clamp(36px, 7vw, 64px);
+        font-weight: 800;
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+        color: var(--text);
+        margin-bottom: 24px;
+        opacity: 0;
+        animation: fadeUp 0.6s ease 0.2s forwards;
+      }
+
+      .hero h1 span {
+        color: var(--aws-orange);
+      }
+
+      .hero-desc {
+        max-width: 520px;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.8;
+        margin-bottom: 40px;
+        opacity: 0;
+        animation: fadeUp 0.6s ease 0.3s forwards;
+      }
+
+      .hero-meta {
+        display: flex;
+        gap: 32px;
+        flex-wrap: wrap;
+        opacity: 0;
+        animation: fadeUp 0.6s ease 0.4s forwards;
+      }
+
+      .meta-item {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .meta-label {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+      }
+      .meta-value {
+        font-size: 16px;
+        color: var(--text);
+      }
+      .meta-value.ok {
+        color: var(--accent);
+      }
+      .meta-value.warn {
+        color: var(--aws-orange);
+      }
+
+      section {
+        padding: 64px 0;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .section-header {
+        display: flex;
+        align-items: baseline;
+        gap: 16px;
+        margin-bottom: 40px;
+      }
+
+      .section-num {
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .section-title {
+        font-family: "Syne", sans-serif;
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text);
+        letter-spacing: 0.02em;
+      }
+
+      /* ARCH */
+      .arch-diagram {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 40px 32px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .arch-diagram::before {
+        content: "ARCHITECTURE";
+        position: absolute;
+        top: 16px;
+        right: 20px;
+        font-size: 10px;
+        letter-spacing: 0.15em;
+        color: var(--border);
+      }
+
+      .arch-flow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0;
+        flex-wrap: wrap;
+        row-gap: 16px;
+      }
+
+      .arch-node {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        min-width: 100px;
+      }
+
+      .arch-icon {
+        width: 70px;
+        height: 70px;
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        transition: transform 0.2s;
+        cursor: pointer;
+      }
+
+      .arch-icon:hover {
+        transform: translateY(-3px);
+      }
+      .arch-icon.s3 {
+        background: rgba(255, 153, 0, 0.12);
+        border: 1px solid rgba(255, 153, 0, 0.3);
+      }
+      .arch-icon.user {
+        background: rgba(74, 240, 196, 0.08);
+        border: 1px solid rgba(74, 240, 196, 0.2);
+      }
+
+      .arch-label {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+        text-align: center;
+      }
+      .arch-sublabel {
+        font-size: 9px;
+        color: rgb(199, 199, 199);
+        text-align: center;
+        margin-top: -6px;
+      }
+
+      .arch-arrow {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 0 8px;
+        min-width: 80px;
+      }
+
+      .arrow-line {
+        width: 100%;
+        height: 1px;
+        background: linear-gradient(
+          90deg,
+          var(--border),
+          var(--muted),
+          var(--border)
+        );
+        position: relative;
+      }
+
+      .arrow-line::after {
+        content: "▶";
+        position: absolute;
+        right: -6px;
+        top: -7px;
+        font-size: 8px;
+        color: var(--muted);
+      }
+
+      .arrow-label {
+        font-size: 9px;
+        color: var(--muted);
+        letter-spacing: 0.08em;
+        text-align: center;
+      }
+
+      /* STACK */
+      .stack-grid {
+        display: grid;
+        gap: 1px;
+        background: var(--border);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .stack-row {
+        display: grid;
+        grid-template-columns: 160px 1fr 100px;
+        background: var(--surface);
+        transition: background 0.15s;
+      }
+
+      .stack-row:hover {
+        background: #141720;
+      }
+      .stack-row.header {
+        background: var(--bg);
+      }
+
+      .stack-cell {
+        padding: 14px 20px;
+        border-right: 1px solid var(--border);
+        font-size: 12px;
+      }
+      .stack-cell:last-child {
+        border-right: none;
+      }
+
+      .stack-row.header .stack-cell {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted);
+      }
+
+      .service-name {
+        color: var(--aws-orange);
+        font-weight: 700;
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 2px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+      }
+      .badge.active {
+        background: rgba(74, 240, 196, 0.1);
+        color: var(--accent);
+        border: 1px solid rgba(74, 240, 196, 0.2);
+      }
+      .badge.free {
+        background: rgba(255, 153, 0, 0.1);
+        color: var(--aws-orange);
+        border: 1px solid rgba(255, 153, 0, 0.2);
+      }
+
+      /* CODE */
+      .code-block {
+        background: #080a0d;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .code-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 20px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+      }
+
+      .code-lang {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted);
+      }
+      .code-dots {
+        display: flex;
+        gap: 6px;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+      }
+      .dot.r {
+        background: #ff5f57;
+      }
+      .dot.y {
+        background: #febc2e;
+      }
+      .dot.g {
+        background: #28c840;
+      }
+
+      .code-body {
+        padding: 24px;
+        font-size: 12px;
+        line-height: 1.9;
+        overflow-x: auto;
+      }
+
+      .token-key {
+        color: #7dd3fc;
+      }
+      .token-string {
+        color: #86efac;
+      }
+      .token-orange {
+        color: var(--aws-orange);
+      }
+      .token-dim {
+        color: var(--muted);
+      }
+      .token-comment {
+        color: #3d4455;
+        font-style: italic;
+      }
+
+      /* LEARNING GRID */
+      .learning-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 1px;
+        background: var(--border);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        overflow: hidden;
+      }
+
+      .learning-card {
+        background: var(--surface);
+        padding: 28px 24px;
+        position: relative;
+        overflow: hidden;
+        transition: background 0.15s;
+      }
+
+      .learning-card:hover {
+        background: #141720;
+      }
+
+      .learning-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 2px;
+        height: 100%;
+        background: var(--aws-orange);
+        opacity: 0.4;
+      }
+
+      .learning-num {
+        font-size: 11px;
+        color: var(--muted);
+        margin-bottom: 12px;
+      }
+      .learning-title {
+        font-family: "Syne", sans-serif;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--text);
+        margin-bottom: 8px;
+      }
+      .learning-desc {
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.7;
+      }
+
+      .roadmap-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--border);
+        border-radius: 2px;
+        padding: 4px 12px;
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 12px;
+      }
+
+      .roadmap-tag::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--aws-orange);
+        animation: pulse 2s infinite;
+      }
+
+      footer {
+        padding: 48px 0;
+      }
+
+      .footer-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+
+      .footer-left {
+        font-family: "Syne", sans-serif;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--muted);
+      }
+      .footer-left span {
+        color: var(--aws-orange);
+      }
+      .footer-right {
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      @keyframes fadeUp {
+        from {
+          opacity: 0;
+          transform: translateY(16px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.3;
+        }
+      }
+
+      .reveal {
+        opacity: 0;
+        transform: translateY(20px);
+        transition:
+          opacity 0.6s ease,
+          transform 0.6s ease;
+      }
+      .reveal.visible {
+        opacity: 1;
+        transform: none;
+      }
+
+      @media (max-width: 600px) {
+        .stack-row {
+          grid-template-columns: 120px 1fr;
+        }
+        .stack-row .stack-cell:last-child {
+          display: none;
+        }
+        .arch-arrow {
+          min-width: 40px;
+        }
+        .footer-inner {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- NAV -->
+    <nav>
+      <div class="wrapper">
+        <a class="nav-logo" href="#">ARTUR_W.CLOUD</a>
+        <span class="nav-tag">eu-west-1 · Ireland</span>
+      </div>
+    </nav>
+
+    <div class="wrapper">
+      <!-- HERO -->
+      <div class="hero">
+        <div class="hero-eyebrow">Cloud Engineering</div>
+        <h1>Static Website<br />Hosted on <span>AWS S3</span></h1>
+        <p class="hero-desc">
+          A production-minded exercise in object storage and static hosting.
+          This project establishes the foundation of cloud content delivery.
+          Understanding how S3 serves files publicly before adding CloudFront,
+          WAF, and ACM on top.
+        </p>
+        <div class="hero-meta">
+          <div class="meta-item">
+            <span class="meta-label">Status</span>
+            <span class="meta-value ok">● Live</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Region</span>
+            <span class="meta-value">eu-west-1</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Phase</span>
+            <span class="meta-value warn">1 of 4</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Cost</span>
+            <span class="meta-value ok">Free Tier</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 01 ARCHITECTURE -->
+      <section class="reveal">
+        <div class="section-header">
+          <span class="section-num">01</span>
+          <span class="section-title">Architecture</span>
+        </div>
+        <div class="arch-diagram">
+          <div class="arch-flow">
+            <div class="arch-node">
+              <div class="arch-icon user">🌐</div>
+              <div class="arch-label">Browser</div>
+              <div class="arch-sublabel">End User</div>
+            </div>
+            <div class="arch-arrow">
+              <div class="arrow-line"></div>
+              <div class="arrow-label">HTTP Request</div>
+            </div>
+            <div class="arch-node">
+              <div class="arch-icon s3">🗑️</div>
+              <div class="arch-label">S3 Bucket</div>
+              <div class="arch-sublabel">Static Hosting</div>
+            </div>
+            <div class="arch-arrow">
+              <div class="arrow-line"></div>
+              <div class="arrow-label">s3:GetObject</div>
+            </div>
+            <div class="arch-node">
+              <div class="arch-icon s3">📄</div>
+              <div class="arch-label">index.html</div>
+              <div class="arch-sublabel">Static Files</div>
+            </div>
+          </div>
+        </div>
+        <div class="roadmap-tag" style="margin-top: 20px">
+          Next: add CloudFront CDN layer in front of this bucket (Project 02)
+        </div>
+      </section>
+
+      <!-- 02 STACK -->
+      <section class="reveal">
+        <div class="section-header">
+          <span class="section-num">02</span>
+          <span class="section-title">Stack</span>
+        </div>
+        <div class="stack-grid">
+          <div class="stack-row header">
+            <div class="stack-cell">Service</div>
+            <div class="stack-cell">Role</div>
+            <div class="stack-cell">Cost</div>
+          </div>
+          <div class="stack-row">
+            <div class="stack-cell">
+              <span class="service-name">Amazon S3</span>
+            </div>
+            <div class="stack-cell">
+              Object storage + static website hosting endpoint
+            </div>
+            <div class="stack-cell">
+              <span class="badge free">Free Tier</span>
+            </div>
+          </div>
+          <div class="stack-row">
+            <div class="stack-cell">
+              <span class="service-name">Bucket Policy</span>
+            </div>
+            <div class="stack-cell">
+              IAM policy granting public <code>s3:GetObject</code> to all
+              principals
+            </div>
+            <div class="stack-cell">
+              <span class="badge active">Config</span>
+            </div>
+          </div>
+          <div class="stack-row">
+            <div class="stack-cell">
+              <span class="service-name">Terraform</span>
+            </div>
+            <div class="stack-cell">
+              Infrastructure as Code — bucket, policy and hosting config defined
+              in <code>main.tf</code>
+            </div>
+            <div class="stack-cell"><span class="badge active">IaC</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03 BUCKET POLICY -->
+      <section class="reveal">
+        <div class="section-header">
+          <span class="section-num">03</span>
+          <span class="section-title">Bucket Policy</span>
+        </div>
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-lang">JSON · IAM Policy</span>
+            <div class="code-dots">
+              <div class="dot r"></div>
+              <div class="dot y"></div>
+              <div class="dot g"></div>
+            </div>
+          </div>
+          <div class="code-body">
+            <span class="token-dim">{</span><br />
+            &nbsp;&nbsp;<span class="token-key">"Version"</span
+            ><span class="token-dim">:</span>
+            <span class="token-string">"2012-10-17"</span
+            ><span class="token-dim">,</span><br />
+            &nbsp;&nbsp;<span class="token-key">"Statement"</span
+            ><span class="token-dim">: [{</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key">"Sid"</span
+            ><span class="token-dim">:</span>
+            <span class="token-string">"PublicReadGetObject"</span
+            ><span class="token-dim">,</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key">"Effect"</span
+            ><span class="token-dim">:</span>
+            <span class="token-orange">"Allow"</span
+            ><span class="token-dim">,</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key">"Principal"</span
+            ><span class="token-dim">:</span>
+            <span class="token-string">"*"</span><span class="token-dim">,</span
+            ><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key">"Action"</span
+            ><span class="token-dim">:</span>
+            <span class="token-string">"s3:GetObject"</span
+            ><span class="token-dim">,</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key">"Resource"</span
+            ><span class="token-dim">:</span>
+            <span class="token-string"
+              >"arn:aws:s3:::terraform-static-site-aw2/*"</span
+            ><br />
+            &nbsp;&nbsp;<span class="token-dim">}]</span><br />
+            <span class="token-dim">}</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04 INFRASTRUCTURE AS CODE -->
+      <section class="reveal">
+        <div class="section-header">
+          <span class="section-num">04</span>
+          <span class="section-title">Infrastructure as Code</span>
+        </div>
+        <div class="code-block">
+          <div class="code-header">
+            <span class="code-lang">HCL · Terraform · main.tf</span>
+            <div class="code-dots">
+              <div class="dot r"></div>
+              <div class="dot y"></div>
+              <div class="dot g"></div>
+            </div>
+          </div>
+          <div class="code-body">
+            <span class="token-comment"># Provider configuration</span><br />
+            <span class="token-key">terraform</span>
+            <span class="token-dim">{</span><br />
+            &nbsp;&nbsp;<span class="token-key">required_providers</span>
+            <span class="token-dim">{</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key">aws</span>
+            <span class="token-dim">= {</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key"
+              >source</span
+            >
+            <span class="token-dim">=</span>
+            <span class="token-string">"hashicorp/aws"</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key"
+              >version</span
+            >
+            <span class="token-dim">=</span>
+            <span class="token-string">"~&gt; 6.0"</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;<span class="token-dim">}</span><br />
+            &nbsp;&nbsp;<span class="token-dim">}</span><br />
+            <span class="token-dim">}</span><br />
+            <br />
+            <span class="token-key">provider</span>
+            <span class="token-orange">"aws"</span>
+            <span class="token-dim">{</span><br />
+            &nbsp;&nbsp;<span class="token-key">region</span>
+            <span class="token-dim">=</span>
+            <span class="token-string">"eu-west-1"</span><br />
+            <span class="token-dim">}</span><br />
+            <br />
+            <span class="token-comment"># S3 Bucket</span><br />
+            <span class="token-key">resource</span>
+            <span class="token-orange">"aws_s3_bucket"</span>
+            <span class="token-string">"website"</span>
+            <span class="token-dim">{</span><br />
+            &nbsp;&nbsp;<span class="token-key">bucket</span>
+            <span class="token-dim">=</span>
+            <span class="token-string">"terraform-static-site-aw2"</span><br />
+            <span class="token-dim">}</span><br />
+            <br />
+            <span class="token-comment"># Disable Block Public Access</span
+            ><br />
+            <span class="token-key">resource</span>
+            <span class="token-orange"
+              >"aws_s3_bucket_public_access_block"</span
+            >
+            <span class="token-string">"website"</span>
+            <span class="token-dim">{</span><br />
+            &nbsp;&nbsp;<span class="token-key">bucket</span>
+            <span class="token-dim">=</span> aws_s3_bucket.website.id<br />
+            &nbsp;&nbsp;<span class="token-key">block_public_acls</span>
+            <span class="token-dim">=</span>
+            <span class="token-orange">false</span><br />
+            &nbsp;&nbsp;<span class="token-key">block_public_policy</span>
+            <span class="token-dim">=</span>
+            <span class="token-orange">false</span><br />
+            &nbsp;&nbsp;<span class="token-key">ignore_public_acls</span>
+            <span class="token-dim">=</span>
+            <span class="token-orange">false</span><br />
+            &nbsp;&nbsp;<span class="token-key">restrict_public_buckets</span>
+            <span class="token-dim">=</span>
+            <span class="token-orange">false</span><br />
+            <span class="token-dim">}</span><br />
+            <br />
+            <span class="token-comment"
+              ># Static website hosting configuration</span
+            ><br />
+            <span class="token-key">resource</span>
+            <span class="token-orange"
+              >"aws_s3_bucket_website_configuration"</span
+            >
+            <span class="token-string">"website"</span>
+            <span class="token-dim">{</span><br />
+            &nbsp;&nbsp;<span class="token-key">bucket</span>
+            <span class="token-dim">=</span> aws_s3_bucket.website.id<br />
+            &nbsp;&nbsp;<span class="token-key">index_document</span>
+            <span class="token-dim">{</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key">suffix</span>
+            <span class="token-dim">=</span>
+            <span class="token-string">"index.html"</span><br />
+            &nbsp;&nbsp;<span class="token-dim">}</span><br />
+            <span class="token-dim">}</span><br />
+            <br />
+            <span class="token-comment"
+              ># Bucket policy — public read, depends on access block</span
+            ><br />
+            <span class="token-key">resource</span>
+            <span class="token-orange">"aws_s3_bucket_policy"</span>
+            <span class="token-string">"website"</span>
+            <span class="token-dim">{</span><br />
+            &nbsp;&nbsp;<span class="token-key">bucket</span>
+            <span class="token-dim">=</span> aws_s3_bucket.website.id<br />
+            &nbsp;&nbsp;<span class="token-key">depends_on</span>
+            <span class="token-dim">= [</span
+            >aws_s3_bucket_public_access_block.website<span class="token-dim"
+              >]</span
+            ><br />
+            <br />
+            &nbsp;&nbsp;<span class="token-key">policy</span>
+            <span class="token-dim">=</span>
+            <span class="token-orange">jsonencode</span
+            ><span class="token-dim">({</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key">Version</span>
+            <span class="token-dim">=</span>
+            <span class="token-string">"2012-10-17"</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key">Statement</span>
+            <span class="token-dim">= [{</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key"
+              >Effect</span
+            >
+            <span class="token-dim">=</span>
+            <span class="token-string">"Allow"</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key"
+              >Principal</span
+            >
+            <span class="token-dim">=</span>
+            <span class="token-string">"*"</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key"
+              >Action</span
+            >
+            <span class="token-dim">=</span>
+            <span class="token-string">"s3:GetObject"</span><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="token-key"
+              >Resource</span
+            >
+            <span class="token-dim">=</span>
+            <span class="token-string">"${aws_s3_bucket.website.arn}/*"</span
+            ><br />
+            &nbsp;&nbsp;&nbsp;&nbsp;<span class="token-dim">}]</span><br />
+            &nbsp;&nbsp;<span class="token-dim">})</span><br />
+            <span class="token-dim">}</span>
+          </div>
+        </div>
+        <div class="roadmap-tag" style="margin-top: 20px">
+          Infrastructure defined as code — reproducible in any account, no
+          manual console clicks
+        </div>
+      </section>
+
+      <!-- 05 KEY CONCEPTS -->
+      <section class="reveal">
+        <div class="section-header">
+          <span class="section-num">05</span>
+          <span class="section-title">Key Concepts</span>
+        </div>
+        <div class="learning-grid">
+          <div class="learning-card">
+            <div class="learning-num">01</div>
+            <div class="learning-title">S3 is not a web server</div>
+            <div class="learning-desc">
+              S3 is object storage. Static hosting is a feature that maps GET
+              requests to object keys — understanding this distinction matters
+              when adding CDN layers.
+            </div>
+          </div>
+          <div class="learning-card">
+            <div class="learning-num">02</div>
+            <div class="learning-title">IAM Policies as access gates</div>
+            <div class="learning-desc">
+              Without a bucket policy explicitly allowing
+              <code>s3:GetObject</code>, all objects are private by default.
+              Permissions are deny-by-default in AWS.
+            </div>
+          </div>
+          <div class="learning-card">
+            <div class="learning-num">03</div>
+            <div class="learning-title">ARN resource scoping</div>
+            <div class="learning-desc">
+              The <code>/*</code> suffix targets objects inside the bucket.
+              Omitting it targets the bucket itself — a different resource type
+              with different actions.
+            </div>
+          </div>
+          <div class="learning-card">
+            <div class="learning-num">04</div>
+            <div class="learning-title">Region affects the endpoint</div>
+            <div class="learning-desc">
+              The S3 website endpoint URL format varies by region. eu-west-1
+              uses a different hostname pattern than us-east-1 — relevant for
+              DNS and CloudFront origins later.
+            </div>
+          </div>
+          <div class="learning-card">
+            <div class="learning-num">05</div>
+            <div class="learning-title">
+              Block Public Access is a safety net
+            </div>
+            <div class="learning-desc">
+              AWS enables "Block All Public Access" by default on every new
+              bucket. You must explicitly disable it before a bucket policy can
+              grant public reads — a deliberate friction to prevent accidental
+              data exposure.
+            </div>
+          </div>
+          <div class="learning-card">
+            <div class="learning-num">06</div>
+            <div class="learning-title">depends_on controls apply order</div>
+            <div class="learning-desc">
+              The bucket policy uses <code>depends_on</code> to wait for the
+              public access block to be removed first. Without it, Terraform may
+              apply the policy before the block is disabled — causing a
+              permissions error.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOOTER -->
+      <footer class="reveal">
+        <div class="footer-inner">
+          <div class="footer-left">
+            Built by <span>Artur Wagner</span> · Cloud Engineer
+          </div>
+          <div class="footer-right">AWS Fundamentals</div>
+        </div>
+      </footer>
+    </div>
+
+    <script>
+      const reveals = document.querySelectorAll(".reveal");
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              e.target.classList.add("visible");
+              io.unobserve(e.target);
+            }
+          });
+        },
+        { threshold: 0.1 },
+      );
+      reveals.forEach((el) => io.observe(el));
+    </script>
+  </body>
+</html>
